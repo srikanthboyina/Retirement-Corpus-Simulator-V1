@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Retirement Corpus Simulator</title>
+<meta name="claude:search" content="Interactive retirement corpus calculator for India with a gauge ring, a glowing animated balance chart you can scrub with your finger, a compare-all-returns view and a tappable heat map of inflation versus return. Shows how many years your corpus lasts.">
+<style>
+:root{--bg:#eef2f6;--card:#fff;--text:#16212c;--muted:#5d6e7e;--grid:#dfe5eb;--accent:#01a982;--shadow:rgba(20,40,60,.12);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d141b;--card:#17212b;--text:#e8eef3;--muted:#9bacbb;--grid:#2c3a47;--shadow:rgba(0,0,0,.45)}}
+:root[data-theme="dark"]{--bg:#0d141b;--card:#17212b;--text:#e8eef3;--muted:#9bacbb;--grid:#2c3a47;--shadow:rgba(0,0,0,.45)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:var(--bg);color:var(--text)}
+.wrap{max-width:1100px;margin:0 auto;padding:8px 10px;box-sizing:border-box;height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column}
+.main{flex:1;min-height:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(110px,1fr) auto;grid-template-areas:"sl" "hero" "chart" "heat"}
+.sl{grid-area:sl;display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
+.hero{grid-area:hero}
+.chartcard{grid-area:chart;display:flex;flex-direction:column}
+.heatcard{grid-area:heat}
+@media (min-width:820px){.main{grid-template-columns:minmax(320px,430px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"sl chart" "hero chart" "heat chart";gap:10px}}
+h1{font-size:17px;margin:2px 0 6px}
+h2{font-size:13px;margin:0 0 2px}
+.sub{font-size:11px;color:var(--muted);margin-bottom:4px}
+.card{background:var(--card);border-radius:14px;padding:8px 12px;margin:0;min-height:0;box-shadow:0 2px 10px var(--shadow)}
+.row{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:3px 0}
+.row label{font-size:12px;color:var(--muted)}
+.row .val{font-weight:bold;text-align:right}
+.row input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.hero{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#0b2a35,#16405a 60%,#1d3f73);color:#fff}
+.ring{position:relative;width:84px;height:84px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.num b{font-size:22px;line-height:1}
+.num span{font-size:11px;opacity:.75;margin-top:2px}
+.hero .txt{flex:1;min-width:0}
+.pill{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:bold;font-size:13px;color:#08161e}
+.hero p{margin:4px 0 0;font-size:12px;opacity:.85;line-height:1.35}
+.btns{display:flex;gap:6px;margin:4px 0}
+.btns button{padding:7px 2px;white-space:nowrap}
+button{background:var(--accent);color:#fff;border:0;padding:7px 8px;border-radius:9px;font-size:12px;cursor:pointer;flex:1}
+button.alt{background:transparent;color:var(--text);border:1px solid var(--grid)}
+canvas{width:100%;height:0;flex:1 1 0;min-height:100px;display:block;touch-action:pan-y}
+.heat{display:grid;grid-template-columns:64px repeat(5,1fr);gap:2px;font-size:11px}
+.heat div{text-align:center;padding:4px 0;border-radius:5px}
+.heat .h{color:var(--muted);padding:2px 0;font-weight:bold}
+.heat .c{color:#fff;font-weight:bold;cursor:pointer}
+.heat .cur{outline:2px solid var(--text);outline-offset:1px}
+.heat .axis{grid-column:span 5;background:rgba(76,201,240,.18);color:#2a9fc4}
+.heat .corner{font-size:11px;background:rgba(255,180,84,.2);color:#d98a1f;font-weight:bold;padding:4px 0}
+.heat .rowh{background:rgba(255,180,84,.2);color:#d98a1f}
+.heat .colh{background:rgba(76,201,240,.18);color:#2a9fc4}
+.note{font-size:10px;color:var(--muted);margin-top:4px;line-height:1.3}
+.foot{font-size:10px;color:var(--muted);line-height:1.3;padding:5px 2px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>Retirement Corpus Simulator</h1>
+
+ <div class="main">
+ <div class="card sl">
+  <div class="row"><label for="corpus">Starting corpus</label><span class="val" id="corpusV"></span><input id="corpus" type="range" min="3" max="6" step="1" value="4"></div>
+  <div class="row"><label for="exp">Monthly expense today</label><span class="val" id="expV"></span><input id="exp" type="range" min="50000" max="150000" step="25000" value="100000"></div>
+  <div class="row"><label for="infl">Inflation per year</label><span class="val" id="inflV"></span><input id="infl" type="range" min="4" max="10" step="1" value="6"></div>
+  <div class="row"><label for="ret">Return per year</label><span class="val" id="retV"></span><input id="ret" type="range" min="6" max="10" step="1" value="8"></div>
+ </div>
+
+ <div class="card hero">
+  <div class="ring">
+   <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="10"/><circle id="arc" cx="60" cy="60" r="52" fill="none" stroke="#2ee6a6" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+   <div class="num"><b id="big">0</b><span>years</span></div>
+  </div>
+  <div class="txt">
+   <span class="pill" id="pill"></span>
+   <p id="line"></p>
+  </div>
+ </div>
+
+ <div class="card chartcard">
+  <h2>Corpus balance over time <span style="font-weight:normal;color:var(--muted);font-size:11px">· drag to explore</span></h2>
+  <div class="btns">
+   <button id="playExp">▶ Expense</button>
+   <button id="playInfl">▶ Inflation</button>
+   <button id="playRet">▶ Return</button>
+   <button id="showAll" class="alt">⇄ Compare</button>
+  </div>
+  <canvas id="chart"></canvas>
+ </div>
+
+ <div class="card heatcard">
+  <h2>What if inflation and returns change?</h2>
+  <div class="sub" id="heatSub"></div>
+  <div class="heat" id="heat"></div>
+  <div class="note">Tap a cell to try that scenario. Green lasts longer, red runs out sooner. Expense is taken monthly, rises yearly with inflation; returns compound monthly.</div>
+ </div>
+ </div>
+ <div class="foot"><b>Note:</b> All figures are pre-income-tax. The Rs 12 lakh tax-free limit can be used by every adult family member who has no other income, which helps optimise tax.</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const colors={6:'#ff5d73',7:'#ffb454',8:'#2ee6a6',9:'#4cc9f0',10:'#b794f6'};
+let compare=false,timer=null,hover=null,prog=1,shown=0,target=0,counting=false,S=null,anim=0;
+const MY=60;
+
+function simulate(corpus,exp,infl,ret){
+ const mr=Math.pow(1+ret,1/12)-1;
+ let c=corpus,m=0;const pts=[c];
+ while(m<1200){
+  c-=exp*Math.pow(1+infl,Math.floor(m/12));
+  if(c<0){pts.push(0);return {years:m/12,pts,ended:true};}
+  c*=1+mr;m++;
+  if(m%12===0)pts.push(c);
+ }
+ return {years:100,pts,ended:false};
+}
+function yearsOnly(corpus,exp,infl,ret){return simulate(corpus,exp,infl,ret).years;}
+const cr=v=>(v/1e7).toFixed(2)+' cr';
+const rs=v=>'Rs '+Math.round(v).toLocaleString('en-IN');
+function hexA(h,a){const n=parseInt(h.slice(1),16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+a+')';}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function verdict(y){return y>=40?['Comfortable','#2ee6a6']:y>=25?['Okay, but watch it','#ffb454']:['Tight','#ff5d73'];}
+function valueAt(res,i){return i<res.pts.length-(res.ended?1:0)?res.pts[i]:0;}
+
+function update(){
+ const corpus=+$('corpus').value*1e7,exp=+$('exp').value,infl=+$('infl').value/100,rt=+$('ret').value;
+ $('corpusV').textContent=$('corpus').value+' crore';
+ $('expV').textContent=rs(exp);
+ $('inflV').textContent=$('infl').value+'%';
+ $('retV').textContent=rt+'%';
+ const list=compare?[6,7,8,9,10]:[rt];
+ S={corpus,exp,infl,rt,series:list.map(r=>({r,res:simulate(corpus,exp,infl,r/100)}))};
+ const main=simulate(corpus,exp,infl,rt/100);
+ target=main.years;
+ const v=verdict(main.years);
+ $('pill').textContent=v[0];$('pill').style.background=v[1];
+ $('arc').style.stroke=v[1];
+ const gap=rt-infl*100;
+ $('line').textContent=(main.ended?'Money runs out in about '+main.years.toFixed(1)+' years.':'Money keeps lasting beyond 100 years.')+' Your return beats inflation by '+gap+' point'+(Math.abs(gap)===1?'':'s')+(gap<0?' (negative, so the corpus shrinks faster).':'.');
+ if(!counting){counting=true;requestAnimationFrame(tick);}
+ buildHeat();
+ draw();
+}
+
+function tick(){
+ shown+=(target-shown)*0.18;
+ if(Math.abs(target-shown)<0.05)shown=target;
+ $('big').textContent=target>=100&&shown>=99.9?'100+':shown.toFixed(1);
+ $('arc').setAttribute('stroke-dashoffset',(326.7*(1-Math.min(shown,MY)/MY)).toFixed(1));
+ if(shown!==target)requestAnimationFrame(tick);else counting=false;
+}
+
+function buildHeat(){
+ const exp=S.exp,corpus=S.corpus;
+ $('heatSub').textContent='For '+(corpus/1e7)+' crore, '+rs(exp)+'/month. Numbers are years lasted.';
+ let h='<div class="h"></div><div class="h axis">Return per year →</div><div class="h corner">Inflation ↓</div>';
+ for(let r=6;r<=10;r++)h+='<div class="h colh">'+r+'%</div>';
+ for(let i=4;i<=10;i++){
+  h+='<div class="h rowh">'+i+'%</div>';
+  for(let r=6;r<=10;r++){
+   const y=yearsOnly(corpus,exp,i/100,r/100);
+   const hue=Math.round(Math.min(y,MY)/MY*135);
+   const cur=(i===Math.round(S.infl*100)&&r===S.rt)?' cur':'';
+   h+='<div class="c'+cur+'" data-i="'+i+'" data-r="'+r+'" style="background:hsl('+hue+',62%,38%)">'+(y>=100?'100+':Math.round(y))+'</div>';
+  }
+ }
+ $('heat').innerHTML=h;
+}
+$('heat').addEventListener('click',e=>{
+ const t=e.target.closest('.c');if(!t)return;
+ $('infl').value=t.dataset.i;$('ret').value=t.dataset.r;
+ compare=false;$('showAll').textContent='⇄ Compare';
+ startDraw();update();
+});
+
+function geom(cv){const cw=cv.clientWidth,ch=cv.clientHeight;const L=46,R=36,T=16,B=28;return {cw,ch,L,R,T,B,W:cw-L-R,H:ch-T-B};}
+
+function draw(){
+ const cv=$('chart'),dpr=window.devicePixelRatio||1,g=geom(cv),{cw,ch,L,T,W,H}=g;
+ cv.width=cw*dpr;cv.height=ch*dpr;
+ const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+ let maxV=S.corpus;
+ S.series.forEach(s=>s.res.pts.slice(0,MY+1).forEach(p=>{if(p>maxV)maxV=p;}));
+ maxV*=1.06;
+ const px=i=>L+W*i/MY,py=v=>T+H-H*v/maxV;
+ ctx.font='11px Arial';
+ for(let i=0;i<=5;i++){
+  const y=T+H-H*i/5;
+  ctx.strokeStyle=css('--grid');ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(L+W,y);ctx.stroke();
+  ctx.fillStyle=css('--muted');ctx.textAlign='right';ctx.fillText((maxV*i/5/1e7).toFixed(1)+' cr',L-6,y+4);
+ }
+ for(let x=0;x<=MY;x+=10){ctx.fillStyle=css('--muted');ctx.textAlign='center';ctx.fillText(x+'y',px(x),T+H+18);}
+
+ ctx.save();ctx.beginPath();ctx.rect(0,0,L+W*prog+3,ch);ctx.clip();
+ S.series.forEach(s=>{
+  const col=colors[s.r],res=s.res;
+  const co=res.pts.slice(0,MY+1).map((p,i)=>[i,p]);
+  if(res.ended&&res.years<=MY){co[co.length-1]=[res.years,0];}
+  const path=()=>{ctx.beginPath();co.forEach((c,k)=>{const x=px(c[0]),y=py(c[1]);if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});};
+  if(!compare){
+   path();ctx.lineTo(px(co[co.length-1][0]),py(0));ctx.lineTo(px(0),py(0));ctx.closePath();
+   const gr=ctx.createLinearGradient(0,T,0,T+H);gr.addColorStop(0,hexA(col,.45));gr.addColorStop(1,hexA(col,0));
+   ctx.fillStyle=gr;ctx.fill();
+  }
+  path();ctx.strokeStyle=col;ctx.lineWidth=3;ctx.lineJoin='round';ctx.shadowColor=col;ctx.shadowBlur=12;ctx.stroke();ctx.shadowBlur=0;
+  if(res.ended&&res.years<=MY){
+   const x=px(res.years),y=py(0);
+   ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fillStyle='#ff5d73';ctx.fill();
+   if(!compare){
+    ctx.fillStyle=css('--text');ctx.font='bold 11px Arial';ctx.textAlign=x>cw-90?'right':'center';
+    ctx.fillText('Runs out: '+res.years.toFixed(1)+'y',x,y-12);
+   }
+  }else if(!compare){
+   ctx.fillStyle=col;ctx.font='bold 11px Arial';ctx.textAlign='right';ctx.fillText('Still going beyond 60y',L+W,T+12);
+  }
+  if(compare){const l=co[co.length-1];ctx.fillStyle=col;ctx.font='bold 11px Arial';ctx.textAlign='left';ctx.fillText(s.r+'%',px(l[0])+4,py(l[1])+4);}
+ });
+ ctx.restore();
+
+ if(hover!==null){
+  const i=hover,x=px(i);
+  ctx.strokeStyle=css('--muted');ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+H);ctx.stroke();ctx.setLineDash([]);
+  const lines=[['Year '+i+' · '+rs(S.exp*Math.pow(1+S.infl,i))+'/mo',css('--text')]];
+  S.series.forEach(s=>{
+   const v=valueAt(s.res,i);
+   if(v>0){ctx.beginPath();ctx.arc(x,py(v),5,0,7);ctx.fillStyle=colors[s.r];ctx.fill();}
+   lines.push([(compare?s.r+'%: ':'Balance: ')+(v>0?cr(v):'out of money'),colors[s.r]]);
+  });
+  ctx.font='bold 12px Arial';
+  const bw=Math.max(...lines.map(l=>ctx.measureText(l[0]).width))+20,bh=lines.length*18+10;
+  let bx=x+12;if(bx+bw>cw-4)bx=x-12-bw;
+  ctx.fillStyle=css('--card');ctx.strokeStyle=css('--grid');ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(bx,T+4,bw,bh,8);ctx.fill();ctx.stroke();
+  ctx.textAlign='left';
+  lines.forEach((l,k)=>{ctx.fillStyle=l[1];ctx.fillText(l[0],bx+10,T+22+k*18);});
+ }
+}
+
+function startDraw(){
+ prog=0;const t0=performance.now();const id=++anim;
+ (function step(now){
+  if(id!==anim)return;
+  prog=Math.min(1,(now-t0)/700);prog=1-Math.pow(1-prog,3);
+  if(S)draw();
+  if(prog<1)requestAnimationFrame(step);
+ })(t0);
+}
+
+const cv=$('chart');
+function setHover(e){
+ const g=geom(cv),r=cv.getBoundingClientRect();
+ hover=Math.max(0,Math.min(MY,Math.round((e.clientX-r.left-g.L)/g.W*MY)));draw();
+}
+cv.addEventListener('pointerdown',setHover);
+cv.addEventListener('pointermove',setHover);
+cv.addEventListener('pointerleave',()=>{hover=null;draw();});
+cv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse'){setTimeout(()=>{hover=null;draw();},1500);}});
+
+['corpus','exp','infl','ret'].forEach(id=>$(id).addEventListener('input',()=>{if(timer)stopPlay();update();}));
+window.addEventListener('resize',()=>{if(S)draw();});
+if(window.ResizeObserver)new ResizeObserver(()=>{if(S)draw();}).observe(cv);
+$('showAll').onclick=()=>{compare=!compare;$('showAll').textContent=compare?'⇄ Single':'⇄ Compare';startDraw();update();};
+const DWELL=3000;
+const plays={
+ playExp:{id:'exp',vals:[50000,75000,100000,125000,150000],label:'Expense'},
+ playInfl:{id:'infl',vals:[4,5,6,7,8,9,10],label:'Inflation'},
+ playRet:{id:'ret',vals:[6,7,8,9,10],label:'Return'}
+};
+let playing=null;
+function stopPlay(){
+ clearInterval(timer);timer=null;
+ if(playing){$(playing).textContent='▶ '+plays[playing].label;playing=null;}
+ update();
+}
+Object.keys(plays).forEach(bid=>{
+ $(bid).onclick=()=>{
+  const was=playing;
+  if(timer)stopPlay();
+  if(was===bid)return;
+  const p=plays[bid];let k=0;
+  playing=bid;$(bid).textContent='■ Stop';
+  $(p.id).value=p.vals[0];update();startDraw();
+  timer=setInterval(()=>{
+   k++;
+   if(k>=p.vals.length){stopPlay();return;}
+   $(p.id).value=p.vals[k];update();startDraw();
+  },DWELL);
+ };
+});
+update();startDraw();
+</script>
+</body>
+</html>
